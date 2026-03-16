@@ -1,28 +1,36 @@
-const db = require('../db');
+import puppeteer, { Browser, Page } from 'puppeteer';
+import { Server } from 'socket.io';
+import db from '../db';
 
 const POSITION_SAVE_INTERVAL = parseInt(process.env.POSITION_SAVE_INTERVAL ?? '10000', 10);
 
-let browser = null;
-let page = null;
-let io = null;
+let browser: Browser | null = null;
+let page: Page | null = null;
+let io: Server | null = null;
 
-let state = {
-  status: 'idle', // idle | playing | paused
+interface PlayerState {
+  status: 'idle' | 'playing' | 'paused';
+  cardUid: string | null;
+  url: string | null;
+  positionSeconds: number;
+}
+
+let state: PlayerState = {
+  status: 'idle',
   cardUid: null,
   url: null,
   positionSeconds: 0,
 };
 
-let saveInterval = null;
+let saveInterval: ReturnType<typeof setInterval> | null = null;
 
-function setIo(socketIo) {
+export function setIo(socketIo: Server): void {
   io = socketIo;
 }
 
-async function getBrowser() {
+async function getBrowser(): Promise<Browser> {
   if (!browser) {
     // Puppeteer is loaded lazily so the server can start without it on dev machines
-    const puppeteer = require('puppeteer');
     browser = await puppeteer.launch({
       executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium-browser',
       headless: false,
@@ -40,7 +48,13 @@ async function getBrowser() {
   return browser;
 }
 
-async function play({ uid, url, positionSeconds = 0 }) {
+interface PlayOptions {
+  uid: string;
+  url: string;
+  positionSeconds?: number;
+}
+
+export async function play({ uid, url, positionSeconds = 0 }: PlayOptions): Promise<void> {
   const b = await getBrowser();
 
   if (!page || page.isClosed()) {
@@ -60,19 +74,33 @@ async function play({ uid, url, positionSeconds = 0 }) {
   startPositionSaving(uid);
 }
 
-async function playCard(uid) {
+interface CardRow {
+  uid: string;
+  playlist_id: number | null;
+  playlist_items: string | null;
+  item_index: number | null;
+  position_seconds: number | null;
+  [key: string]: unknown;
+}
+
+interface PlaylistItem {
+  url: string;
+  [key: string]: unknown;
+}
+
+export async function playCard(uid: string): Promise<void> {
   const card = db.prepare(`
     SELECT c.*, p.items AS playlist_items, ps.item_index, ps.position_seconds
     FROM cards c
     LEFT JOIN playlists p ON c.playlist_id = p.id
     LEFT JOIN playback_state ps ON c.uid = ps.card_uid
     WHERE c.uid = ?
-  `).get(uid);
+  `).get(uid) as CardRow | undefined;
 
   if (!card) throw new Error(`Card not found: ${uid}`);
   if (!card.playlist_id) throw new Error('Card has no playlist assigned');
 
-  const items = JSON.parse(card.playlist_items || '[]');
+  const items: PlaylistItem[] = JSON.parse(card.playlist_items || '[]');
   if (items.length === 0) throw new Error('Playlist is empty');
 
   const itemIndex = card.item_index ?? 0;
@@ -83,7 +111,7 @@ async function playCard(uid) {
   await play({ uid, url: item.url, positionSeconds });
 }
 
-async function pause() {
+export async function pause(): Promise<number> {
   stopPositionSaving();
 
   let position = state.positionSeconds;
@@ -114,7 +142,7 @@ async function pause() {
   return position;
 }
 
-async function getCurrentPosition() {
+async function getCurrentPosition(): Promise<number> {
   if (!page || page.isClosed()) return 0;
   return page.evaluate(() => {
     const video = document.querySelector('video');
@@ -122,15 +150,15 @@ async function getCurrentPosition() {
   });
 }
 
-async function seekTo(seconds) {
+async function seekTo(seconds: number): Promise<void> {
   if (!page || page.isClosed()) return;
-  await page.evaluate((t) => {
+  await page.evaluate((t: number) => {
     const video = document.querySelector('video');
     if (video) video.currentTime = t;
   }, seconds);
 }
 
-function savePosition(uid, seconds) {
+function savePosition(uid: string, seconds: number): void {
   db.prepare(`
     INSERT INTO playback_state (card_uid, position_seconds, last_watched)
     VALUES (?, ?, CURRENT_TIMESTAMP)
@@ -140,7 +168,7 @@ function savePosition(uid, seconds) {
   `).run(uid, seconds);
 }
 
-function startPositionSaving(uid) {
+function startPositionSaving(uid: string): void {
   stopPositionSaving();
   saveInterval = setInterval(async () => {
     try {
@@ -154,15 +182,13 @@ function startPositionSaving(uid) {
   }, POSITION_SAVE_INTERVAL);
 }
 
-function stopPositionSaving() {
+function stopPositionSaving(): void {
   if (saveInterval) {
     clearInterval(saveInterval);
     saveInterval = null;
   }
 }
 
-function getStatus() {
+export function getStatus(): PlayerState {
   return { ...state };
 }
-
-module.exports = { play, playCard, pause, getStatus, setIo };

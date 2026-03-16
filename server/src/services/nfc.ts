@@ -1,11 +1,12 @@
-const { NFC } = require('nfc-pcsc');
-const db = require('../db');
+import { NFC } from 'nfc-pcsc';
+import { Server } from 'socket.io';
+import db from '../db';
 
-let io = null;
+let io: Server | null = null;
 let programMode = false;
 let readerConnected = false;
 
-function init(socketIo) {
+export function init(socketIo: Server): void {
   io = socketIo;
 
   const nfc = new NFC();
@@ -38,12 +39,13 @@ function init(socketIo) {
       io?.emit('nfc:card-placed', { uid });
 
       // Trigger playback via the player service
-      const playerService = require('./player');
+      const playerService = await import('./player');
       try {
         await playerService.playCard(uid);
-      } catch (err) {
-        console.error('[NFC] Playback error:', err.message);
-        io?.emit('nfc:error', { uid, message: err.message });
+      } catch (err: unknown) {
+        const message = err instanceof Error ? err.message : String(err);
+        console.error('[NFC] Playback error:', message);
+        io?.emit('nfc:error', { uid, message });
       }
     });
 
@@ -52,14 +54,16 @@ function init(socketIo) {
       console.log(`[NFC] Card removed: ${uid}`);
       io?.emit('nfc:card-removed', { uid });
 
-      const playerService = require('./player');
-      playerService.pause().catch((err) => {
-        console.error('[NFC] Pause error after card removal:', err.message);
+      void import('./player').then((playerService) => {
+        playerService.pause().catch((err: unknown) => {
+          const message = err instanceof Error ? err.message : String(err);
+          console.error('[NFC] Pause error after card removal:', message);
+        });
       });
     });
 
     reader.on('error', (err) => {
-      console.error(`[NFC] Reader error:`, err.message);
+      console.error('[NFC] Reader error:', err.message);
       io?.emit('nfc:error', { message: err.message });
     });
 
@@ -75,21 +79,16 @@ function init(socketIo) {
   });
 }
 
-function enterProgramMode() {
+export function enterProgramMode(): void {
   programMode = true;
   console.log('[NFC] Entered program mode');
 }
 
-function exitProgramMode() {
+export function exitProgramMode(): void {
   programMode = false;
   console.log('[NFC] Exited program mode');
 }
 
-function getStatus() {
-  return {
-    readerConnected,
-    programMode,
-  };
+export function getStatus(): { readerConnected: boolean; programMode: boolean } {
+  return { readerConnected, programMode };
 }
-
-module.exports = { init, enterProgramMode, exitProgramMode, getStatus };

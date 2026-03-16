@@ -1,17 +1,16 @@
-require('dotenv').config();
+import 'dotenv/config';
+import express from 'express';
+import http from 'http';
+import { Server } from 'socket.io';
 
-const express = require('express');
-const http = require('http');
-const { Server } = require('socket.io');
+import cardsRouter from './routes/cards';
+import playlistsRouter from './routes/playlists';
+import playerRouter from './routes/player';
+import nfcRouter from './routes/nfc';
+import statusRouter from './routes/status';
 
-const cardsRouter = require('./routes/cards');
-const playlistsRouter = require('./routes/playlists');
-const playerRouter = require('./routes/player');
-const nfcRouter = require('./routes/nfc');
-const statusRouter = require('./routes/status');
-
-const nfcService = require('./services/nfc');
-const playerService = require('./services/player');
+import * as nfcService from './services/nfc';
+import * as playerService from './services/player';
 
 const PORT = parseInt(process.env.PORT ?? '3001', 10);
 
