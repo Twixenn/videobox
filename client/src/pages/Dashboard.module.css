@@ -1,0 +1,70 @@
+.heading {
+  font-size: 1.4rem;
+  margin-bottom: 1.25rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 1rem;
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.card h2 {
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.badge {
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 4px;
+  display: inline-block;
+  background: var(--surface-2);
+}
+
+.badge[data-status="playing"] { color: var(--success); }
+.badge[data-status="paused"]  { color: #f4a261; }
+.badge[data-status="idle"]    { color: var(--text-muted); }
+.badge[data-status="connected"]    { color: var(--success); }
+.badge[data-status="disconnected"] { color: var(--accent); }
+
+.meta {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+}
+
+.url {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  font-family: monospace;
+}
+
+.btn {
+  margin-top: 0.25rem;
+  padding: 6px 14px;
+  background: var(--accent);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  font-size: 0.85rem;
+  transition: background 0.15s;
+  align-self: flex-start;
+}
+
+.btn:hover {
+  background: var(--accent-hover);
+}
